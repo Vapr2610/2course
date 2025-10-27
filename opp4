@@ -1,0 +1,339 @@
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <string>
+#include <ctime>
+
+using namespace std;
+
+// Класс для работы с сотрудниками
+class Employee {
+private:
+    string surname_initials; // фамилия и инициалы
+    int birth_year;          // год рождения
+    string position;         // должность
+    char gender;             // пол (M/F)
+
+public:
+    // Конструкторы
+    Employee() : birth_year(0), gender(' ') {}
+    Employee(const string& surname, int year, const string& pos, char gen)
+        : surname_initials(surname), birth_year(year), position(pos), gender(gen) {}
+
+    // Методы доступа
+    string getSurnameInitials() const { return surname_initials; }
+    int getBirthYear() const { return birth_year; }
+    string getPosition() const { return position; }
+    char getGender() const { return gender; }
+
+    // Чтение из текстового файла
+    void readFromTextFile(ifstream& file) {
+        getline(file, surname_initials);
+        file >> birth_year;
+        file.ignore(); // игнорируем символ новой строки
+        getline(file, position);
+        file >> gender;
+        file.ignore(); // игнорируем символ новой строки
+    }
+
+    // Запись в текстовый файл
+    void writeToTextFile(ofstream& file) const {
+        file << surname_initials << endl;
+        file << birth_year << endl;
+        file << position << endl;
+        file << gender << endl;
+    }
+
+    // Чтение из бинарного файла
+    void readFromBinaryFile(ifstream& file) {
+        // Чтение фамилии и инициалов
+        size_t len;
+        file.read(reinterpret_cast<char*>(&len), sizeof(len));
+        surname_initials.resize(len);
+        file.read(&surname_initials[0], len);
+
+        // Чтение года рождения
+        file.read(reinterpret_cast<char*>(&birth_year), sizeof(birth_year));
+
+        // Чтение должности
+        file.read(reinterpret_cast<char*>(&len), sizeof(len));
+        position.resize(len);
+        file.read(&position[0], len);
+
+        // Чтение пола
+        file.read(reinterpret_cast<char*>(&gender), sizeof(gender));
+    }
+
+    // Запись в бинарный файл
+    void writeToBinaryFile(ofstream& file) const {
+        // Запись фамилии и инициалов
+        size_t len = surname_initials.length();
+        file.write(reinterpret_cast<const char*>(&len), sizeof(len));
+        file.write(surname_initials.c_str(), len);
+
+        // Запись года рождения
+        file.write(reinterpret_cast<const char*>(&birth_year), sizeof(birth_year));
+
+        // Запись должности
+        len = position.length();
+        file.write(reinterpret_cast<const char*>(&len), sizeof(len));
+        file.write(position.c_str(), len);
+
+        // Запись пола
+        file.write(reinterpret_cast<const char*>(&gender), sizeof(gender));
+    }
+
+    // Проверка пенсионного возраста
+    bool isPensioner(int current_year) const {
+        int age = current_year - birth_year;
+        if (gender == 'F' || gender == 'f') {
+            return age > 55; // женщины старше 55 лет
+        } else if (gender == 'M' || gender == 'm') {
+            return age > 60; // мужчины старше 60 лет
+        }
+        return false;
+    }
+
+    // Вывод информации о сотруднике
+    void display() const {
+        cout << "Фамилия и инициалы: " << surname_initials << endl;
+        cout << "Год рождения: " << birth_year << endl;
+        cout << "Должность: " << position << endl;
+        cout << "Пол: " << gender << endl;
+        cout << "------------------------" << endl;
+    }
+};
+
+// Функция для создания текстового файла с примером данных
+void createSampleTextFile() {
+    ofstream file("employees.txt");
+    if (!file) {
+        cerr << "Ошибка создания текстового файла!" << endl;
+        return;
+    }
+
+    file << "4" << endl;
+    file << "Иванов И.И." << endl;
+    file << "1965" << endl;
+    file << "Инженер" << endl;
+    file << "M" << endl;
+    file << "Петрова А.С." << endl;
+    file << "1958" << endl;
+    file << "Бухгалтер" << endl;
+    file << "F" << endl;
+    file << "Сидоров П.М." << endl;
+    file << "1950" << endl;
+    file << "Директор" << endl;
+    file << "M" << endl;
+    file << "Козлова Е.В." << endl;
+    file << "1962" << endl;
+    file << "Менеджер" << endl;
+    file << "F" << endl;
+
+    file.close();
+    cout << "Создан пример текстового файла 'employees.txt'" << endl;
+}
+
+// Программа 1: Конвертация текстового файла в двоичный
+void convertTextToBinary() {
+    cout << "\n=== ПРОГРАММА 1: КОНВЕРТАЦИЯ В ДВОИЧНЫЙ ФАЙЛ ===" << endl;
+    
+    vector<Employee> employees;
+    ifstream textFile("employees.txt");
+    ofstream binaryFile("employees.dat", ios::binary);
+
+    if (!textFile) {
+        cerr << "Ошибка открытия текстового файла!" << endl;
+        return;
+    }
+
+    if (!binaryFile) {
+        cerr << "Ошибка создания бинарного файла!" << endl;
+        return;
+    }
+
+    // Чтение количества записей
+    int count;
+    textFile >> count;
+    textFile.ignore(); // игнорируем символ новой строки
+
+    cout << "Чтение " << count << " записей из текстового файла..." << endl;
+
+    // Чтение данных о сотрудниках
+    for (int i = 0; i < count; ++i) {
+        Employee emp;
+        emp.readFromTextFile(textFile);
+        employees.push_back(emp);
+        cout << "Прочитан сотрудник: " << emp.getSurnameInitials() << endl;
+    }
+
+    // Запись количества сотрудников в бинарный файл
+    binaryFile.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+    // Запись данных о сотрудниках в бинарный файл
+    for (const auto& emp : employees) {
+        emp.writeToBinaryFile(binaryFile);
+    }
+
+    textFile.close();
+    binaryFile.close();
+
+    cout << "Данные успешно записаны в бинарный файл 'employees.dat'" << endl;
+    cout << "Записано " << employees.size() << " сотрудников." << endl;
+}
+
+// Программа 2: Чтение двоичного файла и подсчет пенсионеров
+void processBinaryFile() {
+    cout << "\n=== ПРОГРАММА 2: ОБРАБОТКА ДВОИЧНОГО ФАЙЛА ===" << endl;
+    
+    vector<Employee> employees;
+    ifstream binaryFile("employees.dat", ios::binary);
+
+    if (!binaryFile) {
+        cerr << "Ошибка открытия бинарного файла!" << endl;
+        return;
+    }
+
+    // Чтение количества записей
+    int count;
+    binaryFile.read(reinterpret_cast<char*>(&count), sizeof(count));
+
+    cout << "Чтение " << count << " записей из бинарного файла..." << endl;
+
+    // Чтение данных о сотрудниках
+    for (int i = 0; i < count; ++i) {
+        Employee emp;
+        emp.readFromBinaryFile(binaryFile);
+        employees.push_back(emp);
+        cout << "Прочитан сотрудник: " << emp.getSurnameInitials() << endl;
+    }
+
+    binaryFile.close();
+
+    // Получение текущего года
+    time_t t = time(nullptr);
+    tm* current_time = localtime(&t);
+    int current_year = current_time->tm_year + 1900;
+
+    cout << "\nТекущий год: " << current_year << endl;
+
+    // Подсчет пенсионеров
+    int female_pensioners = 0; // женщины старше 55 лет
+    int male_pensioners = 0;   // мужчины старше 60 лет
+
+    cout << "\nСписок пенсионеров:" << endl;
+    cout << "===================" << endl;
+
+    for (const auto& emp : employees) {
+        if (emp.isPensioner(current_year)) {
+            emp.display();
+            if (emp.getGender() == 'F' || emp.getGender() == 'f') {
+                female_pensioners++;
+            } else {
+                male_pensioners++;
+            }
+        }
+    }
+
+    // Вывод статистики
+    cout << "\nСтатистика пенсионеров:" << endl;
+    cout << "======================" << endl;
+    cout << "Женщин старше 55 лет: " << female_pensioners << endl;
+    cout << "Мужчин старше 60 лет: " << male_pensioners << endl;
+    cout << "Всего пенсионеров: " << (female_pensioners + male_pensioners) << endl;
+}
+
+// Функция для ручного ввода данных
+void manualInput() {
+    cout << "\n=== РУЧНОЙ ВВОД ДАННЫХ ===" << endl;
+    
+    ofstream textFile("employees_manual.txt");
+    if (!textFile) {
+        cerr << "Ошибка создания файла!" << endl;
+        return;
+    }
+
+    int count;
+    cout << "Введите количество сотрудников: ";
+    cin >> count;
+    textFile << count << endl;
+    cin.ignore(); // очищаем буфер
+
+    for (int i = 0; i < count; ++i) {
+        cout << "\nСотрудник " << (i + 1) << ":" << endl;
+        
+        string surname, position;
+        int year;
+        char gender;
+
+        cout << "Фамилия и инициалы: ";
+        getline(cin, surname);
+        
+        cout << "Год рождения: ";
+        cin >> year;
+        cin.ignore();
+        
+        cout << "Должность: ";
+        getline(cin, position);
+        
+        cout << "Пол (M/F): ";
+        cin >> gender;
+        cin.ignore();
+
+        // Запись в файл
+        textFile << surname << endl;
+        textFile << year << endl;
+        textFile << position << endl;
+        textFile << gender << endl;
+    }
+
+    textFile.close();
+    cout << "Данные сохранены в файл 'employees_manual.txt'" << endl;
+}
+
+// Главное меню
+int main() {
+    setlocale(LC_ALL, "Russian");
+    
+    int choice;
+    
+    do {
+        cout << "\n=== СИСТЕМА УПРАВЛЕНИЯ СОТРУДНИКАМИ ===" << endl;
+        cout << "1. Создать пример текстового файла" << endl;
+        cout << "2. Ручной ввод данных" << endl;
+        cout << "3. Конвертировать текстовый файл в двоичный" << endl;
+        cout << "4. Обработать двоичный файл (подсчет пенсионеров)" << endl;
+        cout << "5. Выполнить полный цикл (1-4)" << endl;
+        cout << "0. Выход" << endl;
+        cout << "Выберите действие: ";
+        cin >> choice;
+        
+        switch (choice) {
+            case 1:
+                createSampleTextFile();
+                break;
+            case 2:
+                manualInput();
+                break;
+            case 3:
+                convertTextToBinary();
+                break;
+            case 4:
+                processBinaryFile();
+                break;
+            case 5:
+                createSampleTextFile();
+                convertTextToBinary();
+                processBinaryFile();
+                break;
+            case 0:
+                cout << "Выход из программы." << endl;
+                break;
+            default:
+                cout << "Неверный выбор!" << endl;
+                break;
+        }
+    } while (choice != 0);
+    
+    return 0;
+}
